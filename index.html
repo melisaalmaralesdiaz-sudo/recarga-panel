@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>RecargaGlobal Admin | Bóveda Cifrada</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } }
+    }
+  </script>
+  <style>
+    body { background-color: #0f172a; color: #f8fafc; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pb-safe { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+    .bottom-bar-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex justify-center bg-[#090e1a]">
+
+  <div class="w-full max-w-md min-h-screen bg-[#0f172a] relative shadow-2xl shadow-black/60 flex flex-col">
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-sm flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- PANTALLA 1: ACCESO -->
+    <section id="loginScreen" class="flex-1 flex flex-col justify-center px-6 py-10">
+      <div class="text-center mb-8">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 mb-4">
+          <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">RecargaGlobal <span class="text-cyan-400">Admin</span></h1>
+        <p id="authSubtitle" class="text-sm text-slate-400 mt-1.5">Bóveda cifrada AES-GCM por contraseña</p>
+      </div>
+
+      <div class="bg-[#1e293b] border border-slate-700/80 rounded-3xl p-6 shadow-xl space-y-5">
+        <!-- Primera configuración en este teléfono -->
+        <form id="setupPassForm" onsubmit="handleSetupPassword(event)" class="hidden space-y-4">
+          <div class="text-xs text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-xl p-3">
+            Configura tu contraseña maestra en este teléfono (usa la misma en ambos teléfonos si quieres importar respaldos cifrados).
+          </div>
+          <div>
+            <label for="ownerAliasInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Tu nombre / alias</label>
+            <input id="ownerAliasInput" type="text" required value="Admin" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <div>
+            <label for="newPassInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Contraseña maestra</label>
+            <input id="newPassInput" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <div>
+            <label for="confirmPassInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Confirmar contraseña</label>
+            <input id="confirmPassInput" type="password" required minlength="6" placeholder="Repite la contraseña" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <div>
+            <label for="newPhoneCodeInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Código de enlace (solo lectura)</label>
+            <input id="newPhoneCodeInput" type="text" required minlength="4" placeholder="Ej. TEL2-9841" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <p id="setupError" class="hidden text-xs font-medium text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"></p>
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm transition">
+            Crear bóveda cifrada
+          </button>
+        </form>
+
+        <!-- Desbloqueo -->
+        <form id="unlockPassForm" onsubmit="handleUnlockPassword(event)" class="hidden space-y-4">
+          <div class="grid grid-cols-2 bg-[#0f172a] p-1 rounded-xl">
+            <button id="modeAdminBtn" type="button" onclick="setLoginMode('admin')" class="py-2 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950">Admin (Contraseña)</button>
+            <button id="modePhoneBtn" type="button" onclick="setLoginMode('phone')" class="py-2 rounded-lg text-xs font-bold text-slate-400">Solo lectura</button>
+          </div>
+
+          <div id="adminLoginFields" class="space-y-3">
+            <label for="unlockPassInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Contraseña maestra</label>
+            <input id="unlockPassInput" type="password" placeholder="Introduce tu contraseña" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+
+          <div id="phoneLoginFields" class="hidden space-y-3">
+            <label for="phoneCodeInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Código de enlace</label>
+            <input id="phoneCodeInput" type="text" placeholder="Ej. TEL2-9841" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <p class="text-[11px] text-amber-300">No puede administrar ni ver secretos cifrados.</p>
+          </div>
+
+          <p id="unlockError" class="hidden text-xs font-medium text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"></p>
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm transition">
+            Entrar
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PANTALLA 2: APP PRINCIPAL -->
+    <div id="appShell" class="hidden flex-1 flex flex-col">
+      <header class="sticky top-0 z-30 bg-[#0f172a]/95 backdrop-blur-md border-b border-slate-800 px-4 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <div class="text-sm font-extrabold text-white tracking-tight">RecargaGlobal <span class="text-cyan-400">Admin</span></div>
+            <div id="roleHeaderBadge" class="text-[11px] font-medium text-emerald-400">Admin cifrado</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btnSimulate" type="button" onclick="simulateIncomingOrder()" class="px-2.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold">+ Simular</button>
+          <button type="button" onclick="switchTab('orders'); setOrderFilter('Pendiente');" class="relative p-2.5 rounded-xl bg-[#1e293b] border border-slate-700 text-slate-200">
+            <span id="bellBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold flex items-center justify-center">0</span>
+            🔔
+          </button>
+        </div>
+      </header>
+
+      <div id="readonlyBanner" class="hidden bg-amber-500/15 border-b border-amber-500/40 px-4 py-2 text-[11px] font-bold text-amber-300 text-center">
+        Modo Solo Lectura — Secretos ocultos hasta entrar con tu contraseña
+      </div>
+
+      <main class="flex-1 px-4 pt-4 pb-safe space-y-5">
+        <!-- INICIO -->
+        <section id="tabHome" class="space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Resumen del día</h2>
+              <p class="text-xs text-slate-400">Guardado cifrado en este teléfono</p>
+            </div>
+            <div class="inline-flex bg-[#1e293b] border border-slate-700 rounded-xl p-0.5">
+              <button id="currUsdBtn" type="button" onclick="setDisplayCurrency('USD')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500 text-slate-950">USD</button>
+              <button id="currEurBtn" type="button" onclick="setDisplayCurrency('EUR')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400">EUR</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-[#1e293b] border border-slate-700/70 rounded-2xl p-4">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">Ventas hoy</div>
+              <div id="kpiSales" class="text-2xl font-extrabold text-white mt-1">$0.00</div>
+              <div id="kpiSalesSub" class="text-[11px] text-cyan-400 mt-0.5">USD</div>
+            </div>
+            <div class="bg-[#1e293b] border border-slate-700/70 rounded-2xl p-4">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">Pendientes</div>
+              <div id="kpiPending" class="text-2xl font-extrabold text-amber-400 mt-1">0</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Por entregar</div>
+            </div>
+            <div class="bg-[#1e293b] border border-slate-700/70 rounded-2xl p-4">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">Completadas</div>
+              <div id="kpiCompleted" class="text-2xl font-extrabold text-emerald-400 mt-1">0</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Recargas OK</div>
+            </div>
+            <div class="bg-[#1e293b] border border-slate-700/70 rounded-2xl p-4">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">Ganancia est.</div>
+              <div id="kpiProfit" class="text-2xl font-extrabold text-white mt-1">$0.00</div>
+              <div id="kpiProfitSub" class="text-[11px] text-emerald-400 mt-0.5">Comisión 5%</div>
+            </div>
+          </div>
+
+          <div id="quickActionList" class="space-y-3"></div>
+          <div class="bg-[#1e293b] border border-slate-700/70 rounded-2xl p-4">
+            <h3 class="text-sm font-extrabold text-white mb-2">Ventas por operador</h3>
+            <div id="operatorChart" class="text-xs text-slate-300"></div>
+          </div>
+        </section>
+
+        <!-- PEDIDOS -->
+        <section id="tabOrders" class="hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-extrabold text-white">Pedidos en vivo</h2>
+            <span id="ordersCountLabel" class="text-xs font-semibold text-slate-400">0 pedidos</span>
+          </div>
+          <input id="orderSearchInput" type="search" oninput="renderOrdersList()" placeholder="Buscar por número o ID..." class="w-full rounded-2xl bg-[#1e293b] border border-slate-700 px-4 py-3 text-sm text-white" />
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button type="button" onclick="setOrderFilter('Todos')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold bg-cyan-500 text-slate-950">Todos</button>
+            <button type="button" onclick="setOrderFilter('Pendiente')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold bg-[#1e293b] text-slate-300 border border-slate-700">Pendientes</button>
+            <button type="button" onclick="setOrderFilter('Completado')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold bg-[#1e293b] text-slate-300 border border-slate-700">Completados</button>
+            <button type="button" onclick="setOrderFilter('Fallido')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold bg-[#1e293b] text-slate-300 border border-slate-700">Fallidos</button>
+          </div>
+          <div id="ordersCardsList" class="space-y-3"></div>
+        </section>
+
+        <!-- PRECIOS -->
+        <section id="tabPrices" class="hidden space-y-5">
+          <h2 class="text-lg font-extrabold text-white">Precios y Bonos</h2>
+          <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 grid grid-cols-2 gap-3">
+            <div>
+              <label for="inputEurRate" class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">1 USD en EUR</label>
+              <input id="inputEurRate" type="number" step="0.01" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2.5 text-base font-extrabold text-white" />
+            </div>
+            <div>
+              <label for="inputFeePercent" class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">Comisión (%)</label>
+              <input id="inputFeePercent" type="number" step="0.5" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2.5 text-base font-extrabold text-cyan-400" />
+            </div>
+          </div>
+          <div id="pricesEditorList" class="space-y-3"></div>
+          <button id="btnSavePrices" type="button" onclick="savePricesAndSettings()" class="w-full py-4 rounded-2xl bg-cyan-500 text-slate-950 font-extrabold text-sm">Guardar Cambios</button>
+        </section>
+
+        <!-- AJUSTES + BÓVEDA CIFRADA + RESPALDO -->
+        <section id="tabSettings" class="hidden space-y-4">
+          <h2 class="text-lg font-extrabold text-white">Ajustes y Bóveda Cifrada</h2>
+
+          <div id="adminShareBox" class="bg-[#1e293b] border border-amber-500/40 rounded-2xl p-4 space-y-2.5">
+            <div class="text-xs font-extrabold uppercase text-amber-300">Enlace de solo lectura (otro teléfono)</div>
+            <input id="shareLinkInput" type="text" readonly class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2 text-[11px] font-mono text-cyan-300" />
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="copyShareLink()" class="py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-extrabold">Copiar enlace</button>
+              <button type="button" onclick="rotatePhoneCode()" class="py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 text-xs font-bold">Cambiar código</button>
+            </div>
+          </div>
+
+          <!-- Bóveda cifrada -->
+          <div class="bg-[#1e293b] border border-cyan-500/35 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase text-cyan-300">Correos, claves y tarjetas (cifrado)</h3>
+              <button id="btnToggleSecrets" type="button" onclick="toggleVaultSecrets()" class="text-[11px] font-bold text-slate-300 underline">Mostrar/Ocultar</button>
+            </div>
+            <form id="vaultForm" onsubmit="addVaultEntry(event)" class="space-y-2.5">
+              <input id="vaultLabel" type="text" required placeholder="Etiqueta (ej. Cuenta prueba)" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2 text-xs text-white" />
+              <input id="vaultEmail" type="text" required placeholder="Correo o usuario" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2 text-xs text-white" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="vaultPass" type="text" placeholder="Contraseña" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2 text-xs text-white" />
+                <input id="vaultCard" type="text" placeholder="Tarjeta" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2 text-xs text-white" />
+              </div>
+              <input id="vaultNotes" type="text" placeholder="Notas extra (PIN, recovery, etc.)" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2 text-xs text-white" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-extrabold text-xs">Guardar cifrado en este teléfono</button>
+            </form>
+            <div id="vaultList" class="space-y-2 pt-1"></div>
+          </div>
+
+          <!-- Respaldo cifrado para pasar entre teléfonos -->
+          <div id="adminBackupBox" class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 space-y-2.5">
+            <div class="text-xs font-extrabold uppercase text-slate-300">Pasar datos entre tus teléfonos (cifrado)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="exportEncryptedBackup()" class="py-2.5 rounded-xl bg-slate-800 border border-cyan-500/40 text-cyan-300 text-xs font-bold">Exportar respaldo</button>
+              <label class="py-2.5 rounded-xl bg-slate-800 border border-emerald-500/40 text-emerald-300 text-xs font-bold text-center cursor-pointer">
+                Importar respaldo
+                <input type="file" accept=".json,application/json" class="hidden" onchange="importEncryptedBackup(event)" />
+              </label>
+            </div>
+          </div>
+
+          <div id="adminActionsBox" class="bg-[#1e293b] border border-slate-700/80 rounded-2xl overflow-hidden divide-y divide-slate-700/70">
+            <button type="button" onclick="exportOrdersCsv()" class="w-full p-4 text-left text-sm font-bold text-white">Exportar pedidos a CSV</button>
+            <button type="button" onclick="resetDemoData()" class="w-full p-4 text-left text-sm font-bold text-amber-400">Reiniciar pedidos de prueba</button>
+            <button type="button" onclick="changeAdminPassword()" class="w-full p-4 text-left text-sm font-bold text-cyan-300">Cambiar contraseña y recifrar</button>
+          </div>
+
+          <button type="button" onclick="lockPanel()" class="w-full py-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 font-bold text-sm">Bloquear bóveda</button>
+        </section>
+      </main>
+
+      <button id="fabAddOrder" type="button" onclick="openManualOrderModal()" class="hidden fixed bottom-24 right-5 z-30 w-14 h-14 rounded-2xl bg-cyan-500 text-slate-950 shadow-xl text-2xl font-extrabold">+</button>
+
+      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-[#0f172a]/95 border-t border-slate-800 bottom-bar-safe">
+        <div class="grid grid-cols-4 h-16">
+          <button type="button" data-tab="home" onclick="switchTab('home')" class="nav-tab text-cyan-400 text-[11px] font-bold">Inicio</button>
+          <button type="button" data-tab="orders" onclick="switchTab('orders')" class="nav-tab relative text-slate-400 text-[11px] font-bold">
+            Pedidos
+            <span id="navOrdersDot" class="hidden absolute top-2.5 right-[28%] w-2 h-2 rounded-full bg-amber-400"></span>
+          </button>
+          <button type="button" data-tab="prices" onclick="switchTab('prices')" class="nav-tab text-slate-400 text-[11px] font-bold">Precios</button>
+          <button type="button" data-tab="settings" onclick="switchTab('settings')" class="nav-tab text-slate-400 text-[11px] font-bold">Ajustes</button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- MODAL PEDIDO MANUAL -->
+    <div id="manualOrderModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75">
+      <div class="w-full max-w-md bg-[#1e293b] border border-slate-700 rounded-t-3xl sm:rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-extrabold text-white">Nuevo pedido manual</h3>
+          <button type="button" onclick="closeManualOrderModal()" class="text-slate-300 font-bold">✕</button>
+        </div>
+        <form onsubmit="submitManualOrder(event)" class="space-y-3">
+          <select id="manOperator" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3.5 py-2.5 text-sm text-white">
+            <option value="Cubacel|Cuba">🇨🇺 Cubacel (Cuba)</option>
+            <option value="Nauta|Cuba">🇨🇺 Nauta (Cuba)</option>
+            <option value="Telcel|México">🇲🇽 Telcel (México)</option>
+          </select>
+          <input id="manRecipient" type="text" required placeholder="Ej: +53 51234567" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3.5 py-2.5 text-sm text-white" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="manAmount" type="number" step="0.5" min="1" required value="20" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3.5 py-2.5 text-sm text-white" />
+            <select id="manMethod" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-2.5 text-sm text-white">
+              <option value="Billetera">Billetera</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="USDT">USDT</option>
+            </select>
+          </div>
+          <input id="manPackage" type="text" placeholder="Paquete / Nota" class="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3.5 py-2.5 text-sm text-white" />
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-cyan-500 text-slate-950 font-extrabold text-sm">Guardar Pedido</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LS_META_KEY = 'rg_vault_meta_v3';
+    const LS_CIPHER_KEY = 'rg_vault_cipher_v3';
+
+    const DEFAULT_PRICES = [
+      { id: 'cubacel', name: 'Cubacel', country: 'Cuba', flag: '🇨🇺', packages: [{ label: 'Recarga + Bono', price: 20 }] },
+      { id: 'nauta', name: 'Nauta', country: 'Cuba', flag: '🇨🇺', packages: [{ label: 'Cuenta Nauta', price: 10 }] }
+    ];
+
+    function buildSeedData() {
+      return {
+        orders: [
+          { id: 'RG-8421A', country: 'Cuba', flag: '🇨🇺', operator: 'Cubacel', recipient: '+53 54128930', packageLabel: 'Recarga + Bono', amountUsd: 21, method: 'Tarjeta', status: 'Pendiente', dateStr: 'Hoy' }
+        ],
+        settings: { eurRate: 0.92, feePercent: 5 },
+        prices: DEFAULT_PRICES,
+        vault: []
+      };
+    }
+
+    function toB64(bytes) {
+      let s = '';
+      for (const b of bytes) s += String.fromCharCode(b);
+      return btoa(s);
+    }
+
+    function fromB64(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function deriveKey(password, saltBytes) {
+      const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: 150000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPayload(obj, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt);
+      const plain = new TextEncoder().encode(JSON.stringify(obj));
+      const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+      return { v: 1, salt: toB64(salt), iv: toB64(iv), data: toB64(new Uint8Array(cipher)) };
+    }
+
+    async function decryptPayload(pkg, password) {
+      const salt = fromB64(pkg.salt);
+      const iv = fromB64(pkg.iv);
+      const data = fromB64(pkg.data);
+      const key = await deriveKey(password, salt);
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    const state = {
+      meta: JSON.parse(localStorage.getItem(LS_META_KEY) || 'null'),
+      masterPassword: '',
+      role: 'readonly',
+      loginMode: 'admin',
+      activeTab: 'home',
+      currency: 'USD',
+      eurRate: 0.92,
+      feePercent: 5,
+      orderFilter: 'Todos',
+      showSecrets: false,
+      orders: [],
+      prices: DEFAULT_PRICES,
+      vault: []
+    };
+
+    function isAdmin() { return state.role === 'admin' && Boolean(state.masterPassword); }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-cyan-500 text-slate-950 shadow-xl text-center';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    function fmtMoney(usd) {
+      const val = state.currency === 'EUR' ? usd * state.eurRate : usd;
+      return `${state.currency === 'EUR' ? '€' : '$'}${Number(val || 0).toFixed(2)}`;
+    }
+
+    async function saveEncryptedState() {
+      if (!isAdmin()) return;
+      const payload = {
+        orders: state.orders,
+        settings: { eurRate: state.eurRate, feePercent: state.feePercent },
+        prices: state.prices,
+        vault: state.vault
+      };
+      const pkg = await encryptPayload(payload, state.masterPassword);
+      localStorage.setItem(LS_CIPHER_KEY, JSON.stringify(pkg));
+    }
+
+    function setLoginMode(mode) {
+      state.loginMode = mode;
+      const isAdminMode = mode === 'admin';
+      document.getElementById('modeAdminBtn').className = `py-2 rounded-lg text-xs font-bold ${isAdminMode ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'}`;
+      document.getElementById('modePhoneBtn').className = `py-2 rounded-lg text-xs font-bold ${!isAdminMode ? 'bg-amber-500 text-slate-950' : 'text-slate-400'}`;
+      document.getElementById('adminLoginFields').classList.toggle('hidden', !isAdminMode);
+      document.getElementById('phoneLoginFields').classList.toggle('hidden', isAdminMode);
+      document.getElementById('unlockError').classList.add('hidden');
+    }
+
+    function initAuthScreen() {
+      const params = new URLSearchParams(window.location.search);
+      const urlMode = params.get('view');
+      const urlCode = params.get('code');
+      const hasMeta = Boolean(state.meta && state.meta.phoneCode);
+
+      document.getElementById('setupPassForm').classList.toggle('hidden', hasMeta);
+      document.getElementById('unlockPassForm').classList.toggle('hidden', !hasMeta);
+
+      if (hasMeta && urlMode === 'readonly' && urlCode && urlCode === state.meta.phoneCode) {
+        openApp('readonly');
+        showToast('Solo lectura por enlace');
+        return;
+      }
+
+      document.getElementById('authSubtitle').textContent = hasMeta
+        ? `Admin: ${state.meta.alias || 'Propietario'} • Contraseña para descifrar`
+        : 'Configura tu contraseña maestra en este teléfono';
+    }
+
+    async function handleSetupPassword(e) {
+      e.preventDefault();
+      const alias = document.getElementById('ownerAliasInput').value.trim() || 'Admin';
+      const p1 = document.getElementById('newPassInput').value;
+      const p2 = document.getElementById('confirmPassInput').value;
+      const phoneCode = document.getElementById('newPhoneCodeInput').value.trim();
+      const err = document.getElementById('setupError');
+
+      if (p1 !== p2) {
+        err.textContent = 'Las contraseñas no coinciden.';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+
+      state.meta = { alias, phoneCode };
+      localStorage.setItem(LS_META_KEY, JSON.stringify(state.meta));
+      state.masterPassword = p1;
+
+      const seed = buildSeedData();
+      state.orders = seed.orders;
+      state.eurRate = seed.settings.eurRate;
+      state.feePercent = seed.settings.feePercent;
+      state.prices = seed.prices;
+      state.vault = seed.vault;
+      await saveEncryptedState();
+
+      openApp('admin');
+      showToast('Bóveda cifrada creada');
+    }
+
+    async function handleUnlockPassword(e) {
+      e.preventDefault();
+      const err = document.getElementById('unlockError');
+
+      if (state.loginMode === 'admin') {
+        const pass = document.getElementById('unlockPassInput').value;
+        const raw = localStorage.getItem(LS_CIPHER_KEY);
+        if (!raw) {
+          state.masterPassword = pass;
+          const seed = buildSeedData();
+          state.orders = seed.orders;
+          state.vault = seed.vault;
+          await saveEncryptedState();
+          document.getElementById('unlockPassInput').value = '';
+          openApp('admin');
+          return;
+        }
+        try {
+          const data = await decryptPayload(JSON.parse(raw), pass);
+          state.masterPassword = pass;
+          state.orders = data.orders || [];
+          state.eurRate = data.settings?.eurRate ?? 0.92;
+          state.feePercent = data.settings?.feePercent ?? 5;
+          state.prices = data.prices || DEFAULT_PRICES;
+          state.vault = data.vault || [];
+          document.getElementById('unlockPassInput').value = '';
+          err.classList.add('hidden');
+          openApp('admin');
+        } catch {
+          err.textContent = 'Contraseña incorrecta o datos no descifrables.';
+          err.classList.remove('hidden');
+        }
+      } else {
+        const code = document.getElementById('phoneCodeInput').value.trim();
+        if (!state.meta?.phoneCode || code !== state.meta.phoneCode) {
+          err.textContent = 'Código inválido.';
+          err.classList.remove('hidden');
+          return;
+        }
+        err.classList.add('hidden');
+        document.getElementById('phoneCodeInput').value = '';
+        openApp('readonly');
+      }
+    }
+
+    function openApp(role) {
+      state.role = role;
+      state.showSecrets = false;
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+
+      const adminMode = isAdmin();
+      document.getElementById('readonlyBanner').classList.toggle('hidden', adminMode);
+      document.getElementById('btnSimulate').classList.toggle('hidden', !adminMode);
+      document.getElementById('adminShareBox').classList.toggle('hidden', !adminMode);
+      document.getElementById('adminBackupBox').classList.toggle('hidden', !adminMode);
+      document.getElementById('adminActionsBox').classList.toggle('hidden', !adminMode);
+      document.getElementById('vaultForm').classList.toggle('hidden', !adminMode);
+      document.getElementById('btnToggleSecrets').classList.toggle('hidden', !adminMode);
+      document.getElementById('btnSavePrices').classList.toggle('hidden', !adminMode);
+      document.getElementById('inputEurRate').disabled = !adminMode;
+      document.getElementById('inputFeePercent').disabled = !adminMode;
+
+      document.getElementById('roleHeaderBadge').textContent = adminMode ? `Admin: ${state.meta.alias}` : 'Solo lectura';
+      document.getElementById('roleHeaderBadge').className = `text-[11px] font-medium ${adminMode ? 'text-emerald-400' : 'text-amber-400'}`;
+
+      updateShareLinkField();
+      renderAll();
+    }
+
+    function updateShareLinkField() {
+      const base = window.location.href.split('?')[0];
+      const code = state.meta?.phoneCode || 'CONFIGURA_CODIGO';
+      document.getElementById('shareLinkInput').value = `${base}?view=readonly&code=${encodeURIComponent(code)}`;
+    }
+
+    function copyShareLink() {
+      navigator.clipboard?.writeText(document.getElementById('shareLinkInput').value);
+      showToast('Enlace copiado');
+    }
+
+    function rotatePhoneCode() {
+      if (!isAdmin()) return;
+      state.meta.phoneCode = 'TEL-' + Math.floor(100000 + Math.random() * 900000);
+      localStorage.setItem(LS_META_KEY, JSON.stringify(state.meta));
+      updateShareLinkField();
+      showToast(`Nuevo código: ${state.meta.phoneCode}`);
+    }
+
+    async function changeAdminPassword() {
+      if (!isAdmin()) return;
+      const nextPass = prompt('Nueva contraseña maestra (mínimo 6 caracteres):');
+      if (!nextPass || nextPass.trim().length < 6) {
+        showToast('Contraseña no válida');
+        return;
+      }
+      state.masterPassword = nextPass.trim();
+      await saveEncryptedState();
+      showToast('Contraseña actualizada y bóveda recifrada');
+    }
+
+    function exportEncryptedBackup() {
+      if (!isAdmin()) return;
+      const raw = localStorage.getItem(LS_CIPHER_KEY);
+      if (!raw) return;
+      const blob = new Blob([JSON.stringify({ meta: state.meta, cipher: JSON.parse(raw) }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'respaldo-boveda-cifrado.json';
+      a.click();
+      showToast('Respaldo cifrado exportado');
+    }
+
+    async function importEncryptedBackup(e) {
+      if (!isAdmin()) return;
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const data = await decryptPayload(parsed.cipher, state.masterPassword);
+        state.orders = data.orders || [];
+        state.eurRate = data.settings?.eurRate ?? 0.92;
+        state.feePercent = data.settings?.feePercent ?? 5;
+        state.prices = data.prices || DEFAULT_PRICES;
+        state.vault = data.vault || [];
+        await saveEncryptedState();
+        renderAll();
+        showToast('Respaldo importado y descifrado');
+      } catch {
+        showToast('No se pudo descifrar con tu contraseña');
+      }
+      e.target.value = '';
+    }
+
+    function lockPanel() {
+      state.masterPassword = '';
+      state.role = 'readonly';
+      state.showSecrets = false;
+      state.vault = [];
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      initAuthScreen();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['home', 'orders', 'prices', 'settings'].forEach(t => {
+        document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+      });
+      document.getElementById('fabAddOrder').classList.toggle('hidden', !(tab === 'orders' && isAdmin()));
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.toggle('text-cyan-400', btn.dataset.tab === tab);
+        btn.classList.toggle('text-slate-400', btn.dataset.tab !== tab);
+      });
+    }
+
+    function setDisplayCurrency(curr) {
+      state.currency = curr;
+      document.getElementById('currUsdBtn').className = `px-2.5 py-1 rounded-lg text-[11px] font-bold ${curr === 'USD' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'}`;
+      document.getElementById('currEurBtn').className = `px-2.5 py-1 rounded-lg text-[11px] font-bold ${curr === 'EUR' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'}`;
+      renderAll();
+    }
+
+    function setOrderFilter(f) { state.orderFilter = f; renderOrdersList(); }
+
+    async function changeOrderStatus(id, status) {
+      if (!isAdmin()) return;
+      const item = state.orders.find(o => o.id === id);
+      if (item) { item.status = status; await saveEncryptedState(); renderAll(); showToast(`${id}: ${status}`); }
+    }
+
+    async function simulateIncomingOrder() {
+      if (!isAdmin()) return;
+      const id = 'RG-' + Math.floor(1000 + Math.random() * 9000);
+      state.orders.unshift({ id, country: 'Cuba', flag: '🇨🇺', operator: 'Cubacel', recipient: '+53 5' + Math.floor(1000000 + Math.random() * 8999999), packageLabel: 'Recarga + Bono', amountUsd: 21, method: 'Tarjeta', status: 'Pendiente', dateStr: 'Ahora' });
+      await saveEncryptedState();
+      renderAll();
+      showToast(`Nuevo pedido ${id}`);
+    }
+
+    function openManualOrderModal() { if (isAdmin()) document.getElementById('manualOrderModal').classList.remove('hidden'); }
+    function closeManualOrderModal() { document.getElementById('manualOrderModal').classList.add('hidden'); }
+
+    async function submitManualOrder(e) {
+      e.preventDefault();
+      if (!isAdmin()) return;
+      const [operator, country] = document.getElementById('manOperator').value.split('|');
+      state.orders.unshift({
+        id: 'RG-M' + Math.floor(100 + Math.random() * 900),
+        country, flag: '🇨🇺', operator,
+        recipient: document.getElementById('manRecipient').value.trim(),
+        packageLabel: document.getElementById('manPackage').value.trim() || 'Manual',
+        amountUsd: parseFloat(document.getElementById('manAmount').value) || 10,
+        method: document.getElementById('manMethod').value,
+        status: 'Pendiente', dateStr: 'Ahora'
+      });
+      await saveEncryptedState();
+      renderAll();
+      closeManualOrderModal();
+      e.target.reset();
+    }
+
+    async function savePricesAndSettings() {
+      if (!isAdmin()) return;
+      state.eurRate = parseFloat(document.getElementById('inputEurRate').value) || 0.92;
+      state.feePercent = parseFloat(document.getElementById('inputFeePercent').value) || 5;
+      await saveEncryptedState();
+      renderAll();
+      showToast('Guardado y cifrado');
+    }
+
+    async function addVaultEntry(e) {
+      e.preventDefault();
+      if (!isAdmin()) return;
+      state.vault.unshift({
+        id: Date.now(),
+        label: document.getElementById('vaultLabel').value.trim(),
+        email: document.getElementById('vaultEmail').value.trim(),
+        pass: document.getElementById('vaultPass').value,
+        card: document.getElementById('vaultCard').value.trim(),
+        notes: document.getElementById('vaultNotes').value.trim()
+      });
+      await saveEncryptedState();
+      e.target.reset();
+      renderVault();
+      showToast('Guardado cifrado en este teléfono');
+    }
+
+    async function deleteVaultEntry(id) {
+      if (!isAdmin()) return;
+      state.vault = state.vault.filter(v => v.id !== id);
+      await saveEncryptedState();
+      renderVault();
+    }
+
+    function toggleVaultSecrets() {
+      if (!isAdmin()) return;
+      state.showSecrets = !state.showSecrets;
+      renderVault();
+    }
+
+    function renderVault() {
+      const box = document.getElementById('vaultList');
+      if (!isAdmin()) {
+        box.innerHTML = '<div class="text-xs text-amber-300">Bóveda bloqueada: solo visible con tu contraseña maestra.</div>';
+        return;
+      }
+      if (!state.vault.length) {
+        box.innerHTML = '<div class="text-xs text-slate-400">Sin registros guardados aún.</div>';
+        return;
+      }
+      box.innerHTML = state.vault.map(v => `
+        <div class="bg-[#0f172a] border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+          <div class="flex justify-between font-bold text-white">
+            <span>${v.label}</span>
+            <button type="button" onclick="deleteVaultEntry(${v.id})" class="text-rose-400">Borrar</button>
+          </div>
+          <div class="text-slate-300">Correo: ${v.email}</div>
+          <div class="text-slate-400 font-mono">Clave: ${state.showSecrets ? (v.pass || '-') : '••••••'}</div>
+          <div class="text-slate-400 font-mono">Tarjeta: ${state.showSecrets ? (v.card || '-') : (v.card ? '•••• ' + v.card.slice(-4) : '-')}</div>
+          ${v.notes ? `<div class="text-slate-400">Nota: ${state.showSecrets ? v.notes : '••••'}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function exportOrdersCsv() {
+      if (!isAdmin()) return;
+      const csv = ['ID,Operador,Destino,Monto,Estado', ...state.orders.map(o => `${o.id},${o.operator},"${o.recipient}",${o.amountUsd},${o.status}`)].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'pedidos.csv';
+      a.click();
+    }
+
+    async function resetDemoData() {
+      if (!isAdmin()) return;
+      state.orders = buildSeedData().orders;
+      await saveEncryptedState();
+      renderAll();
+      showToast('Pedidos reiniciados');
+    }
+
+    function renderOrdersList() {
+      const q = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
+      const list = state.orders.filter(o => (state.orderFilter === 'Todos' || o.status === state.orderFilter) && (!q || o.id.toLowerCase().includes(q) || o.recipient.toLowerCase().includes(q)));
+      document.getElementById('ordersCountLabel').textContent = `${list.length} pedidos`;
+      document.getElementById('ordersCardsList').innerHTML = list.map(o => `
+        <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 space-y-2">
+          <div class="flex justify-between text-xs"><span class="font-mono text-cyan-300">${o.id} • ${o.recipient}</span><span class="font-bold text-amber-400">${o.status}</span></div>
+          <div class="flex justify-between text-sm font-bold text-white"><span>${o.operator}</span><span>${fmtMoney(o.amountUsd)}</span></div>
+          ${isAdmin() ? `
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button onclick="changeOrderStatus('${o.id}','Pendiente')" class="py-1.5 rounded-lg bg-[#0f172a] text-[11px] font-bold">Pendiente</button>
+            <button onclick="changeOrderStatus('${o.id}','Completado')" class="py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-bold">Completado</button>
+            <button onclick="changeOrderStatus('${o.id}','Fallido')" class="py-1.5 rounded-lg bg-rose-500 text-white text-[11px] font-bold">Fallido</button>
+          </div>` : `<div class="text-[11px] text-slate-400">Solo lectura</div>`}
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      const sales = state.orders.reduce((acc, o) => o.status !== 'Fallido' ? acc + Number(o.amountUsd || 0) : acc, 0);
+      const pending = state.orders.filter(o => o.status === 'Pendiente').length;
+      const completed = state.orders.filter(o => o.status === 'Completado').length;
+      document.getElementById('kpiSales').textContent = fmtMoney(sales);
+      document.getElementById('kpiSalesSub').textContent = state.currency;
+      document.getElementById('kpiPending').textContent = pending;
+      document.getElementById('kpiCompleted').textContent = completed;
+      document.getElementById('kpiProfit').textContent = fmtMoney(sales * (state.feePercent / 100));
+      document.getElementById('kpiProfitSub').textContent = `Comisión ${state.feePercent}%`;
+      document.getElementById('inputEurRate').value = state.eurRate;
+      document.getElementById('inputFeePercent').value = state.feePercent;
+      document.getElementById('bellBadge').textContent = pending;
+      document.getElementById('bellBadge').classList.toggle('hidden', pending === 0);
+      document.getElementById('navOrdersDot').classList.toggle('hidden', pending === 0);
+      document.getElementById('quickActionList').innerHTML = state.orders.filter(o => o.status === 'Pendiente').slice(0, 2).map(o => `
+        <div class="bg-[#1e293b] border border-amber-500/35 rounded-2xl p-4 flex items-center justify-between">
+          <div><div class="text-xs font-bold text-amber-400">${o.operator}</div><div class="font-mono text-sm font-bold text-white">${o.recipient}</div></div>
+          ${isAdmin() ? `<button onclick="changeOrderStatus('${o.id}','Completado')" class="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Completar</button>` : `<span class="text-[11px] text-amber-300 font-bold">Pendiente</span>`}
+        </div>
+      `).join('');
+      document.getElementById('operatorChart').innerHTML = `Cubacel: <span class="text-cyan-400 font-bold">${fmtMoney(sales)}</span>`;
+      document.getElementById('pricesEditorList').innerHTML = state.prices.map(op => `<div class="bg-[#1e293b] rounded-2xl p-4 text-sm font-bold">${op.flag} ${op.name} • $${op.packages[0].price}</div>`).join('');
+      renderOrdersList();
+      renderVault();
+    }
+
+    initAuthScreen();
+  </script>
+</body>
+</html>
